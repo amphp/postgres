@@ -78,7 +78,11 @@ final class PgSqlHandle extends AbstractHandle
         $listeners = &$this->listeners;
         $onClose = new DeferredFuture();
 
+        /** @var list<\PgSql\Result> $results Results of the pending operation, which may arrive over several reads. */
+        $results = [];
+
         $poll = EventLoop::onReadable($socket, static function (string $watcher) use (
+            &$results,
             &$deferred,
             &$lastUsedAt,
             &$listeners,
@@ -119,10 +123,13 @@ final class PgSqlHandle extends AbstractHandle
                 }
 
                 // Collect all results of the operation before completing the pending Deferred.
-                // If all results are not immediately collected, another operation could be started on the connection
-                // before all results have been consumed.
-                $results = [];
-                while (!\pg_connection_busy($connection)) {
+                // If all results are not collected, another operation could be started on the connection before
+                // all results have been consumed, and an error following a result would be lost.
+                while (true) {
+                    if (\pg_connection_busy($connection)) {
+                        return; // More to come, poll again.
+                    }
+
                     $result = \pg_get_result($connection);
                     if (!$result) {
                         break;
@@ -137,6 +144,7 @@ final class PgSqlHandle extends AbstractHandle
 
                 $deferred->complete($results);
                 $deferred = null;
+                $results = [];
 
                 if (empty($listeners)) {
                     EventLoop::unreference($watcher);
