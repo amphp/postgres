@@ -34,6 +34,7 @@ final class PqHandle extends AbstractHandle
     public function __construct(pq\Connection $handle, PostgresConfig $config)
     {
         $this->handle = $handle;
+        $this->handle->setConverter(new PqFloatConverter());
 
         $connection = &$this->handle;
         $lastUsedAt = &$this->lastUsedAt;
