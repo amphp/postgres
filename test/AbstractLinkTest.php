@@ -238,6 +238,20 @@ abstract class AbstractLinkTest extends AsyncTestCase
         Future\await([$future1, $future2]);
     }
 
+    public function testQueryWithNonFiniteFloats(): void
+    {
+        $row = $this->executor->query(
+            "SELECT 'NaN'::float8 AS nan, 'Infinity'::float8 AS positive, '-Infinity'::float4 AS negative, " .
+            "'{NaN,Infinity,-Infinity,1.5}'::float8[] AS list",
+        )->fetchRow();
+
+        $this->assertNan($row['nan']);
+        $this->assertSame(\INF, $row['positive']);
+        $this->assertSame(-\INF, $row['negative']);
+        $this->assertNan($row['list'][0]);
+        $this->assertSame([\INF, -\INF, 1.5], \array_slice($row['list'], 1));
+    }
+
     public function testQueryWithCommandResult(): void
     {
         $result = $this->executor->query("INSERT INTO test VALUES ('canon', 'jp', '{1}', true, 4.2)");

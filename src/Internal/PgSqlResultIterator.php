@@ -97,7 +97,12 @@ final class PgSqlResultIterator
                 default => throw new PostgresParseException('Unexpected value for boolean field: ' . $value),
             },
             'N' => match ($type->name) { // Numeric
-                'float4', 'float8' => (float) $value,
+                'float4', 'float8' => match ($value) {
+                    'NaN' => \fdiv(0, 0), // The NAN constant crashes Psalm on PHP 8.5.
+                    'Infinity' => \INF,
+                    '-Infinity' => -\INF,
+                    default => (float) $value,
+                },
                 'int2', 'int4', 'oid' => (int) $value,
                 'int8' => \PHP_INT_SIZE >= 8 ? (int) $value : $value, // String on 32-bit systems
                 default => $value, // Return a string for all other numeric types
