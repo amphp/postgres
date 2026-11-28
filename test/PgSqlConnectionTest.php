@@ -5,6 +5,7 @@ namespace Amp\Postgres\Test;
 use Amp\Postgres\PgSqlConnection;
 use Amp\Postgres\PostgresConfig;
 use Amp\Postgres\PostgresLink;
+use Amp\Postgres\PostgresQueryError;
 use Revolt\EventLoop;
 
 /**
@@ -52,6 +53,38 @@ class PgSqlConnectionTest extends AbstractConnectionTest
         }
 
         return $connection;
+    }
+
+    public function testErrorFollowingResultIsThrown(): void
+    {
+        // The notice makes the server send the result before the deferred trigger fails the statement's commit.
+        $this->executor->query(<<<'SQL'
+            CREATE OR REPLACE FUNCTION refuse_commit() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                RAISE NOTICE 'flush';
+                PERFORM pg_sleep(0.1);
+                RAISE EXCEPTION 'refused at commit';
+            END
+            $$
+            SQL);
+        $this->executor->query(
+            'CREATE CONSTRAINT TRIGGER refuse_commit AFTER INSERT ON test DEFERRABLE INITIALLY DEFERRED ' .
+            'FOR EACH ROW EXECUTE PROCEDURE refuse_commit()',
+        );
+
+        try {
+            $this->executor->execute(
+                "INSERT INTO test VALUES (?, ?, '{1}', true, 1) RETURNING domain",
+                ['canon', 'jp'],
+            );
+            $this->fail('The insert was reported as successful');
+        } catch (PostgresQueryError $exception) {
+            $this->assertStringContainsString('refused at commit', $exception->getMessage());
+        } finally {
+            $this->executor->query('DROP FUNCTION refuse_commit() CASCADE');
+        }
+
+        $this->assertSame(4, $this->executor->query('SELECT COUNT(*) AS count FROM test')->fetchRow()['count']);
     }
 
     public function tearDown(): void
