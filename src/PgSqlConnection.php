@@ -11,6 +11,7 @@ final class PgSqlConnection extends Internal\PostgresHandleConnection implements
 {
     /**
      * @throws \Error If pecl-ev is used as a loop extension.
+     * @throws SqlConnectionException If connecting fails.
      */
     #[\Override]
     public static function connect(PostgresConfig $config, ?Cancellation $cancellation = null): self
