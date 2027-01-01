@@ -129,7 +129,16 @@ function encodeParam(PostgresExecutor $executor, mixed $value): string|int|float
  */
 function encodeArray(PostgresExecutor $executor, array $array, string $delimiter): string
 {
-    return '{' . \implode($delimiter, \array_map(fn ($i) => encodeArrayItem($executor, $i), $array)) . '}';
+    $result = '{';
+    $separator = '';
+    foreach ($array as $item) {
+        $result .= $separator;
+        $result .= encodeArrayItem($executor, $item);
+        $separator = $delimiter;
+    }
+
+    $result .= '}';
+    return $result;
 }
 
 /**
@@ -142,7 +151,8 @@ function encodeArrayItem(PostgresExecutor $executor, mixed $value): mixed
     return match (\gettype($value)) {
         "NULL" => "NULL",
         "string" => '"' . \str_replace(['\\', '"'], ['\\\\', '\\"'], $value) . '"',
-        "array", "boolean", "integer", "double" => encodeParam($executor, $value),
+        "integer", "double" => $value,
+        "array", "boolean" => encodeParam($executor, $value),
         "object" => match (true) {
             $value instanceof PostgresArray => encodeParam($executor, $value),
             default => encodeArrayItem($executor, encodeParam($executor, $value)),

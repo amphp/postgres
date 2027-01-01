@@ -2,6 +2,7 @@
 
 namespace Amp\Postgres\Test;
 
+use Amp\Postgres\PostgresArray;
 use Amp\Postgres\PostgresExecutor;
 use PHPUnit\Framework\TestCase;
 use function Amp\Postgres\Internal\encodeParam;
@@ -30,6 +31,18 @@ class EncodeParamTest extends TestCase
     private function encodeParam(mixed $param): string|int|float|null
     {
         return encodeParam($this->createMock(PostgresExecutor::class), $param);
+    }
+
+    public function testEmptyArray(): void
+    {
+        $this->assertSame('{}', $this->encodeParam([]));
+    }
+
+    public function testCustomArrayDelimiter(): void
+    {
+        $array = new PostgresArray([1, 2.5, null, '', 'three;four'], ';');
+
+        $this->assertSame('{1;2.5;NULL;"";"three;four"}', $this->encodeParam($array));
     }
 
     public function testSingleDimensionalStringArray(): void
