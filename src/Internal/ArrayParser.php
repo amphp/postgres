@@ -71,42 +71,43 @@ final class ArrayParser
 
         $this->position = $this->skipWhitespace($this->position + 1);
 
+        $data = $this->data;
         do {
-            if (!isset($this->data[$this->position])) {
+            if (!isset($data[$this->position])) {
                 throw new PostgresParseException("Unexpected end of data");
             }
 
-            if ($this->data[$this->position] === '}') { // Empty array
+            if ($data[$this->position] === '}') { // Empty array
                 $this->position = $this->skipWhitespace($this->position + 1);
                 break;
             }
 
-            if ($this->data[$this->position] === '{') { // Array
-                $parser = new self($this->data, $this->cast, $this->delimiter, $this->position);
+            if ($data[$this->position] === '{') { // Array
+                $parser = new self($data, $this->cast, $this->delimiter, $this->position);
                 $result[] = $parser->parseToArray();
                 $this->position = $parser->position;
                 $delimiter = $this->moveToNextDelimiter($this->position);
                 continue;
             }
 
-            if ($this->data[$this->position] === '"') { // Quoted value
+            if ($data[$this->position] === '"') { // Quoted value
                 ++$this->position;
-                for ($position = $this->position; isset($this->data[$position]); ++$position) {
-                    if ($this->data[$position] === '\\') {
-                        ++$position; // Skip next character
-                        continue;
-                    }
-
-                    if ($this->data[$position] === '"') {
+                $position = $this->position;
+                while (isset($data[$position])) {
+                    if ($data[$position] === '\\') {
+                        $position += 2; // Skip the escaped character.
+                    } elseif ($data[$position] === '"') {
                         break;
+                    } else {
+                        $position += \strcspn($data, '"\\', $position);
                     }
                 }
 
-                if (!isset($this->data[$position])) {
+                if (!isset($data[$position])) {
                     throw new PostgresParseException("Could not find matching quote in quoted value");
                 }
 
-                $entry = \stripslashes(\substr($this->data, $this->position, $position - $this->position));
+                $entry = \stripslashes(\substr($data, $this->position, $position - $this->position));
 
                 $delimiter = $this->moveToNextDelimiter($position + 1);
             } else { // Unquoted value

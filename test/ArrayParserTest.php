@@ -53,6 +53,22 @@ class ArrayParserTest extends TestCase
         $this->assertSame($array, ArrayParser::parse($string, $this->getDefaultCastFunction(), ','));
     }
 
+    public function testQuotedValuesWithConsecutiveEscapes(): void
+    {
+        $values = ['abc\\"def', 'x,y', 'a\\\\b', '', 'z'];
+        $input = '{"abc\\\\\\"def","x,y","a\\\\\\\\b","","z"}';
+
+        $this->assertSame($values, ArrayParser::parse($input, $this->getDefaultCastFunction()));
+    }
+
+    public function testTrailingEscapeInQuotedValue(): void
+    {
+        $this->expectException(PostgresParseException::class);
+        $this->expectExceptionMessage('Could not find matching quote');
+
+        ArrayParser::parse('{"unfinished\\', $this->getDefaultCastFunction());
+    }
+
     public function testNullValue(): void
     {
         $array = ["one", null, "three"];
