@@ -54,6 +54,17 @@ class PgSqlConnectionTest extends AbstractConnectionTest
         return $connection;
     }
 
+    public function testDuplicateColumnNamesUseLastTypedValue(): void
+    {
+        $result = $this->executor->query(
+            'SELECT i AS id, i AS value, (i % 2 = 0) AS value, NULL::int AS missing FROM generate_series(1, 2) AS i'
+        );
+
+        self::assertSame(['id' => 1, 'value' => false, 'missing' => null], $result->fetchRow());
+        self::assertSame(['id' => 2, 'value' => true, 'missing' => null], $result->fetchRow());
+        self::assertNull($result->fetchRow());
+    }
+
     public function tearDown(): void
     {
         \pg_cancel_query($this->handle); // Cancel any outstanding query.
