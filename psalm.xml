@@ -26,13 +26,6 @@
             </errorLevel>
         </MethodSignatureMismatch>
 
-        <MissingClosureReturnType>
-            <errorLevel type="suppress">
-                <directory name="src"/>
-                <directory name="test"/>
-            </errorLevel>
-        </MissingClosureReturnType>
-
         <PossiblyUnusedMethod>
             <errorLevel type="suppress">
                 <directory name="src"/>
