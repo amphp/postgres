@@ -57,6 +57,7 @@ final class ArrayParser
      */
     private function parseToArray(): array
     {
+        $delimiters = \strlen($this->delimiter) === 1 ? $this->delimiter . '}' : '}';
         $result = [];
 
         $this->position = $this->skipWhitespace($this->position);
@@ -110,13 +111,7 @@ final class ArrayParser
 
                 $delimiter = $this->moveToNextDelimiter($position + 1);
             } else { // Unquoted value
-                $position = $this->position;
-                while (isset($this->data[$position])
-                    && $this->data[$position] !== $this->delimiter
-                    && $this->data[$position] !== '}'
-                ) {
-                    ++$position;
-                }
+                $position = $this->position + \strcspn($this->data, $delimiters, $this->position);
 
                 $entry = \trim(\substr($this->data, $this->position, $position - $this->position));
 

@@ -45,6 +45,22 @@ class ArrayParserTest extends TestCase
         $this->assertSame($array, ArrayParser::parse($string, $this->getDefaultCastFunction(), ';'));
     }
 
+    public function testUnquotedValuesWithCustomDelimiterInNestedArrays(): void
+    {
+        $this->assertSame(
+            [['1,2', null], ['3,4', 'NULL']],
+            ArrayParser::parse('{{1,2; NULL};{3,4;"NULL"}}', $this->getDefaultCastFunction(), ';'),
+        );
+    }
+
+    public function testMultiByteDelimiterIsNotTreatedAsSeparateBytes(): void
+    {
+        $this->assertSame(
+            ['a:b::c'],
+            ArrayParser::parse('{a:b::c}', $this->getDefaultCastFunction(), '::'),
+        );
+    }
+
     public function testEscapedQuoteDelimiter(): void
     {
         $array = ['va"lue1', 'value"2'];
