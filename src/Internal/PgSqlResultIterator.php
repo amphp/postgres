@@ -49,16 +49,22 @@ final class PgSqlResultIterator
         $position = 0;
 
         try {
-            while (++$position <= \pg_num_rows($this->handle)) {
+            $rowCount = \pg_num_rows($this->handle);
+            while (++$position <= $rowCount) {
                 /** @var list<string|null>|false $result */
-                $result = \pg_fetch_array($this->handle, mode: \PGSQL_NUM);
+                $result = \pg_fetch_row($this->handle);
 
                 if ($result === false) {
                     throw new SqlException(\pg_result_error($this->handle) ?: 'Unknown result error');
                 }
 
                 /** @var list<int> $fieldTypes */
-                yield \array_combine($fieldNames, \array_map($this->cast(...), $fieldTypes, $result));
+                $row = [];
+                foreach ($fieldNames as $i => $name) {
+                    $row[$name] = $this->cast($fieldTypes[$i], $result[$i]);
+                }
+
+                yield $row;
             }
         } finally {
             /** @psalm-suppress UnusedFunctionCall */
